@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { identificar } from '../acceso.mjs'
 
 import {
   setTimeout as pausa
@@ -32,10 +32,19 @@ export default async function lanzar(req, res) {
     return res.writeHead(400).end('{}')
   }
 
-  const id = randomUUID()
+  const id = identificar(req, dia)
+
+  if (!id) {
+    return res.writeHead(403).end('{}')
+  }
+
+  let seq = 0
 
   const crear = (name, datos) => ({
+    id: id + '-' + seq++,
+
     name,
+
     data: {
       id,
       ...datos
@@ -107,9 +116,7 @@ export default async function lanzar(req, res) {
         evento: ids[0]
       })
     )
-  } catch (error) {
-    console.error(error.message)
-
+  } catch {
     res.writeHead(503).end('{}')
   }
 }
