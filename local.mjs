@@ -1,61 +1,120 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 
+import {
+  Worker,
+  isMainThread,
+  parentPort
+} from 'node:worker_threads'
+
 process.env.INNGEST_DEV = '1'
-process.env.INNGEST_BASE_URL = 'http://127.0.0.1:8288'
 
-const { default: inngest } = await import('./api/inngest.mjs')
-const { default: probar } = await import('./api/probar.mjs')
+process.env.INNGEST_BASE_URL =
+  'http://127.0.0.1:8288'
 
-const historial = new Map()
+if (!isMainThread) {
+  const {
+    default: lab
+  } = await import('./api/laboratorio.mjs')
 
-process.on('recibo-local', registro => {
-  const filas = historial.get(registro.id) || []
+  process.on('recibo-local', fila => {
+    parentPort.postMessage(fila)
+  })
 
-  historial.set(
-    registro.id,
-    [...filas, registro].slice(-20)
+  createServer(lab).listen(
+    3001,
+    '127.0.0.1',
+    () => console.log('Laboratorio en 3001')
+  )
+} else {
+  const rutas = new Map()
+
+  for (const nombre of [
+    'inngest',
+    'probar',
+    'lanzar'
+  ]) {
+    rutas.set(
+      '/api/' + nombre,
+      (
+        await import(
+          './api/' + nombre + '.mjs'
+        )
+      ).default
+    )
+  }
+
+  const historial = new Map()
+
+  function registrar(fila) {
+    const filas =
+      historial.get(fila.id) || []
+
+    historial.set(
+      fila.id,
+      [...filas, fila].slice(-40)
+    )
+
+    if (historial.size > 100) {
+      historial.delete(
+        historial.keys().next().value
+      )
+    }
+  }
+
+  process.on(
+    'recibo-local',
+    registrar
   )
 
-  if (historial.size > 100) {
-    historial.delete(historial.keys().next().value)
-  }
-})
+  new Worker(
+    new URL(import.meta.url)
+  ).on('message', registrar)
 
-createServer((req, res) => {
-  const path = req.url.split('?')[0]
-
-  if (path === '/registro') {
-    const id = new URL(
+  createServer((req, res) => {
+    const {
+      pathname,
+      searchParams
+    } = new URL(
       req.url,
       'http://localhost'
-    ).searchParams.get('id')
-
-    return res.writeHead(200, {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store'
-    }).end(
-      JSON.stringify(historial.get(id) || [])
     )
-  }
 
-  if (path === '/api/inngest') {
-    return inngest(req, res)
-  }
+    if (rutas.has(pathname)) {
+      return rutas.get(pathname)(req, res)
+    }
 
-  if (path === '/api/probar') {
-    return probar(req, res)
-  }
+    if (pathname === '/registro') {
+      return res.writeHead(
+        200,
+        {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store'
+        }
+      ).end(
+        JSON.stringify(
+          historial.get(
+            searchParams.get('id')
+          ) || []
+        )
+      )
+    }
 
-  if (path === '/') {
-    return res.writeHead(200, {
-      'Content-Type': 'text/html; charset=utf-8'
-    }).end(
-      readFileSync('public/index.html')
-    )
-  }
+    if (pathname === '/') {
+      return res.writeHead(
+        200,
+        {
+          'Content-Type': 'text/html; charset=utf-8'
+        }
+      ).end(
+        readFileSync('public/index.html')
+      )
+    }
 
-  res.writeHead(404).end()
-}).listen(3000, '127.0.0.1', () => {
-  console.log('http://127.0.0.1:3000')
-})
+    res.writeHead(404).end()
+  }).listen(
+    3000,
+    '127.0.0.1',
+    () => console.log('http://127.0.0.1:3000')
+  )
+}

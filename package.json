@@ -8,6 +8,8 @@
     "integration": "node integrar.mjs"
   },
   "dependencies": {
-    "inngest": "3.54.2"
+    "inngest": "3.54.2",
+    "inngest4": "npm:inngest@4.28.0",
+    "zod": "4.6.7"
   }
 }
