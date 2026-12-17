@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  >
+  <title>El recibo absurdo</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #f5f2e9;
+      color: #152f29;
+      font: 17px/1.5 system-ui;
+    }
+
+    main {
+      max-width: 1020px;
+      margin: auto;
+      padding: 6vw 5%;
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 7%;
+    }
+
+    small,
+    b,
+    article {
+      font: bold 13px/1.6 monospace;
+      letter-spacing: .06em;
+    }
+
+    h1 {
+      font: bold clamp(52px, 7vw, 85px)/.97 Georgia;
+      letter-spacing: -.06em;
+      margin: 25px 0;
+    }
+
+    em {
+      color: #bd4425;
+    }
+
+    button {
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      width: 100%;
+      padding: 15px;
+      border: 1px solid #bbc2b8;
+      border-radius: 9px;
+      margin: 5px 0;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button:hover,
+    button[aria-pressed=true] {
+      background: #153e34;
+      color: white;
+    }
+
+    button:disabled {
+      cursor: wait;
+    }
+
+    b {
+      margin-right: 16px;
+    }
+
+    article {
+      align-self: center;
+      padding: 30px;
+      background: white;
+      box-shadow: 0 12px 30px #37281215;
+      transform: rotate(1deg);
+      overflow-wrap: anywhere;
+      border-bottom: 5px dotted #f5f2e9;
+    }
+
+    header {
+      text-align: center;
+    }
+
+    strong {
+      font: 42px Georgia;
+      color: #bd4425;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px dashed #939b91;
+      margin: 20px 0;
+    }
+
+    output {
+      display: block;
+      white-space: pre-line;
+      min-height: 100px;
+    }
+
+    footer {
+      font-weight: 400;
+      font-size: 12px;
+    }
+
+    @media (max-width: 700px) {
+      main {
+        display: block;
+      }
+
+      article {
+        margin: 30px 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <section>
+      <small>LABORATORIO DE INNGEST　 /　 01–03</small>
+
+      <h1>El recibo <em>absurdo</em></h1>
+
+      <p>
+        Alquila una nube por siete soles ficticios.
+        Elige qué le pasará al recibo en la imprenta.
+      </p>
+
+      <button>
+        <b>01</b>Atascar la impresora
+      </button>
+
+      <button>
+        <b>02</b>Probar un monto negativo
+      </button>
+
+      <button>
+        <b>03</b>Delegar el dibujo a otra función
+      </button>
+    </section>
+
+    <article>
+      <header>
+        IMPRENTA CELESTE
+        <br>
+        <strong>☁︎ ☁︎ ☁︎</strong>
+        <br>
+        COMPROBANTE FICTICIO
+      </header>
+
+      <hr>
+
+      1 × Alquiler de una nube
+
+      <p id="total">TOTAL　 S/ 7.00</p>
+
+      <hr>
+
+      <output aria-live="polite">Elige una prueba para empezar.</output>
+
+      <hr>
+
+      <footer>
+        Sin valor fiscal · Sin envíos reales
+      </footer>
+    </article>
+  </main>
+
+  <script>
+    const botones = [
+      ...document.querySelectorAll('button')
+    ]
+
+    const salida = document.querySelector('output')
+
+    const etiquetas = {
+      validar: 'Validación',
+      redactar: 'Redacción guardada',
+      entrega: 'Recibo entregado',
+      aviso: 'Rechazado · Monto inválido'
+    }
+
+    botones.forEach((boton, i) => {
+      boton.onclick = async () => {
+        botones.forEach(b => {
+          b.disabled = true
+          b.setAttribute('aria-pressed', b === boton)
+        })
+
+        document.querySelector('#total').textContent =
+          'TOTAL　 S/ ' + (i === 1 ? '-7' : '7') + '.00'
+
+        salida.textContent = 'Enviando…'
+
+        try {
+          const r = await fetch(
+            '/api/probar?dia=' + (i + 1),
+            {
+              method: 'POST',
+              headers: {
+                'x-demo': 'recibo'
+              }
+            }
+          )
+
+          if (!r.ok) throw Error()
+
+          const { id, evento } = await r.json()
+
+          document.querySelector('footer').textContent =
+            'Evento · ' + evento
+
+          salida.textContent =
+            'Evento aceptado. Consulta el resultado en Inngest.'
+
+          if (
+            !['localhost', '127.0.0.1'].includes(
+              location.hostname
+            )
+          ) {
+            return
+          }
+
+          for (let n = 0; n < 60; n++) {
+            await new Promise(resolve =>
+              setTimeout(resolve, 400)
+            )
+
+            const filas = await (
+              await fetch('/registro?id=' + id)
+            ).json()
+
+            salida.textContent = filas.map(f =>
+              f.etapa === 'render'
+                ? (i === 2 ? 'Hija · ' : '') +
+                  (
+                    f.intento
+                      ? 'Dibujo listo'
+                      : 'Atasco · reintentando'
+                  )
+                : etiquetas[f.etapa]
+            ).join('\n') || 'En cola…'
+
+            if (
+              filas.some(f =>
+                ['aviso', 'entrega'].includes(f.etapa)
+              )
+            ) {
+              return
+            }
+          }
+
+          salida.textContent +=
+            '\nConsulta el estado en Inngest.'
+        } catch {
+          salida.textContent =
+            'No se pudo consultar Inngest. Revisa la conexión.'
+        } finally {
+          botones.forEach(b => {
+            b.disabled = false
+          })
+        }
+      }
+    })
+  </script>
+</body>
+</html>
