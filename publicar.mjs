@@ -1,8 +1,5 @@
 import { waitUntil } from '@vercel/functions'
-
-import {
-  AsyncLocalStorage
-} from 'node:async_hooks'
+import { AsyncLocalStorage } from 'node:async_hooks'
 
 const contexto = new AsyncLocalStorage()
 
@@ -25,9 +22,7 @@ const campos = [
 process.on('recibo-local', fila => {
   const ctx = contexto.getStore()
 
-  if (!ctx || !fila.id) {
-    return
-  }
+  if (!ctx || !fila.id) return
 
   const data = {}
 
@@ -48,6 +43,8 @@ process.on('recibo-local', fila => {
 
   if (Array.isArray(fila.numeros)) {
     data.cantidad = fila.numeros.length
+    data.limite = fila.limite
+    data.lote = Math.min(...fila.numeros)
   }
 
   const ref = {
@@ -58,9 +55,7 @@ process.on('recibo-local', fila => {
   ctx.cola = ctx.cola
     .then(() => ctx.enviar(ref, data))
     .catch(() => {
-      console.warn(
-        'No se pudo publicar el paso'
-      )
+      console.warn('No se pudo publicar el paso')
     })
 
   waitUntil(ctx.cola)
