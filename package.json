@@ -1,0 +1,13 @@
+{
+  "name": "recibo-absurdo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node local.mjs",
+    "test": "node --test pruebas.test.mjs",
+    "integration": "node integrar.mjs"
+  },
+  "dependencies": {
+    "inngest": "3.54.2"
+  }
+}

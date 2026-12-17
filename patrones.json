@@ -1,7 +1,7 @@
 [
-  {"dia":1,"clave":"pasos-durables","escenario":"reintentar-solo-render","estado":"pendiente"},
-  {"dia":2,"clave":"fallo-definitivo","escenario":"rechazar-monto-invalido","estado":"pendiente"},
-  {"dia":3,"clave":"invocacion","escenario":"aislar-reintentos-del-render","estado":"pendiente"},
+  {"dia":1,"clave":"pasos-durables","escenario":"reintentar-solo-render","estado":"implementado"},
+  {"dia":2,"clave":"fallo-definitivo","escenario":"rechazar-monto-invalido","estado":"implementado"},
+  {"dia":3,"clave":"invocacion","escenario":"aislar-reintentos-del-render","estado":"implementado"},
   {"dia":4,"clave":"espera-de-evento","escenario":"ignorar-aprobacion-ajena","estado":"pendiente"},
   {"dia":5,"clave":"espera-y-cancelacion","escenario":"cancelar-sin-entregar","estado":"pendiente"},
   {"dia":6,"clave":"concurrencia-por-clave","escenario":"mantener-cupos-por-cuenta","estado":"pendiente"},

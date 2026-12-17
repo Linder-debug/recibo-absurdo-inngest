@@ -2,7 +2,7 @@
 
 Un botón pide un recibo ficticio. Para entregarlo, la demo lo redactará, lo dibujará, esperará un visto bueno, lo programará y medirá si le gustó a su destinatario simulado. Todo eso para mostrar algo que podía salir en una sola pantalla. Es un ejercicio para el [build-a-thon 12 Days of Workflows](https://www.inngest.com/12-days-of-workflows#submit), basado en los [ejemplos de Inngest](https://github.com/inngest/12-days-of-workflows).
 
-**Estado:** base de trabajo. El flujo todavía no está implementado, desplegado ni enviado al concurso.
+**Estado actual** · Días 1–3 probados en local. Días 4–12 pendientes. Sin despliegue.
 
 **URL de la demo:** `PENDIENTE_URL_PUBLICA`
 
@@ -23,28 +23,40 @@ Un botón pide un recibo ficticio. Para entregarlo, la demo lo redactará, lo di
 | 11 | Lotes | Escribir eventos de apertura juntos con `batchEvents`, en otra función | 120 eventos se guardan como 50 + 50 + 20, en tres escrituras |
 | 12 | Evaluación | Comparar dos tonos de recibo y atribuir la reacción al texto que lo generó | Cada resultado se guarda con su variante; la comparación se verifica en Inngest Cloud |
 
-## Organización inicial
+## Ejecutar el primer bloque
 
-- `patrones.json`: contrato de los doce pasos y estado actual de cada uno.
-- `pruebas.test.mjs`: prueba del contrato; aún no valida una integración con Inngest.
-- `.gitignore`: excluye dependencias, resultados y archivos de entorno.
-
-Cuando se implemente, separar `src/workflows/` (orquestación, render, entrega, métricas y evaluación) de `src/simuladores/` (servicios falsos) y `test/` (escenarios de principio a fin). El proceso de métricas por lotes va separado de las funciones que usan prioridad, cancelación o debounce.
-
-## Probar la base
-
-Con Node.js 22 o superior, desde la carpeta clonada:
+Usa Node 22 o superior. En la raíz ejecuta en una terminal
 
 ```sh
-node --test pruebas.test.mjs
+npm install
+npm test
+npm run dev
 ```
 
-La prueba no llama a servicios externos y no requiere credenciales. Para practicar los escenarios con Inngest antes de implementarlos aquí, sigue el README del [repositorio del curso](https://github.com/inngest/12-days-of-workflows).
+En otra terminal inicia el servidor local de Inngest
 
-## Antes de entregar
+```sh
+npx inngest-cli@1.57.0 dev --no-discovery -u http://127.0.0.1:3000/api/inngest
+```
 
-1. Implementar los doce patrones y probar al menos un caso de fallo o cambio de estado de cada uno.
-2. Desplegar la demo y confirmar que funciona sin la sesión del autor. Reemplazar `PENDIENTE_URL_PUBLICA` por la URL verificada.
-3. En el formulario, enlazar esa URL y este repositorio y explicar en pocas líneas por qué la demo es rara y cómo funciona.
+Cuando aparezca recibo-absurdo en http://127.0.0.1:8288, ejecuta `npm run integration` en una tercera terminal.
 
-Usar solo datos, cuentas y destinatarios simulados. No cargar recibos reales, datos financieros, direcciones de correo, claves ni archivos `.env`. La demo no debe enviar correos reales ni mover dinero.
+Abre http://127.0.0.1:3000 y prueba los tres botones.
+
+Los errores de atasco y monto negativo son intencionales.
+
+El primer y tercer escenario deben registrar una sola redacción y dos intentos de dibujo con el mismo identificador de redacción. En el tercero el dibujo tiene su propia ejecución.
+
+El segundo termina en Failed con un único intento de validación y un aviso de onFailure.
+
+El servidor local recuerda hasta 100 recibos en memoria y los olvida al reiniciar. Inngest conserva las ejecuciones según la retención del entorno. No se necesita base de datos para estas pruebas.
+
+## Alcance del bloque
+
+La carpeta public contiene la página estática y api contiene las funciones Node.
+
+Fuera de localhost la interfaz solo confirma el envío y muestra el ID del evento. El resultado se consulta en Inngest.
+
+Para un despliegue posterior se requiere configurar Inngest Cloud y sincronizar /api/inngest.
+
+No publiques el modo de desarrollo ni el servidor local.
