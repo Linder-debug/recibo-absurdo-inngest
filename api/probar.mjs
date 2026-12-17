@@ -1,9 +1,29 @@
+import {
+  setTimeout as pausa
+} from 'node:timers/promises'
+
+import {
+  emitir,
+  identificar
+} from '../acceso.mjs'
+
 import { randomUUID } from 'node:crypto'
-import { motor, evento } from '../flujos.mjs'
+
+import {
+  motor,
+  evento
+} from '../flujos.mjs'
 
 export default async function probar(req, res) {
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader(
+    'Content-Type',
+    'application/json'
+  )
+
+  res.setHeader(
+    'Cache-Control',
+    'no-store'
+  )
 
   const q = new URL(
     req.url,
@@ -13,9 +33,11 @@ export default async function probar(req, res) {
   const dia = Number(q.get('dia'))
   const accion = q.get('accion')
 
-  const id = accion
-    ? q.get('id')
-    : randomUUID()
+  const id = identificar(
+    req,
+    dia,
+    accion
+  )
 
   const valido =
     (
@@ -40,10 +62,24 @@ export default async function probar(req, res) {
   }
 
   const monto = dia === 2 ? -7 : 7
+
   const hora = Date.now() + 8000
 
-  const crear = (name, datos = {}) => ({
+  let seq = 0
+
+  const crear = (
     name,
+    datos = {}
+  ) => ({
+    id:
+      id +
+      '-' +
+      (accion || 'inicio') +
+      '-' +
+      seq++,
+
+    name,
+
     data: {
       id,
       ...datos
@@ -68,7 +104,9 @@ export default async function probar(req, res) {
   if (dia === 5) {
     envio = accion
       ? crear('demo2/cancelado')
-      : crear('demo2/programado', { hora })
+      : crear('demo2/programado', {
+          hora
+        })
   }
 
   if (dia === 6) {
@@ -103,11 +141,17 @@ export default async function probar(req, res) {
 
     if (dia === 8) {
       for (let i = 1; i <= 8; i++) {
+        if (i > 1) {
+          await pausa(125)
+        }
+
         const texto =
           'Alquiler de una nube · versión ' + i
 
         const r = await motor.send(
-          crear('demo3/editar', { texto })
+          crear('demo3/editar', {
+            texto
+          })
         )
 
         ids.push(...r.ids)
@@ -118,8 +162,14 @@ export default async function probar(req, res) {
       )
     }
 
+    const consulta =
+      dia === 5 && !accion
+        ? emitir(5, id, ids[0])
+        : undefined
+
     res.writeHead(202).end(
       JSON.stringify({
+        consulta,
         id,
         dia,
         monto,
