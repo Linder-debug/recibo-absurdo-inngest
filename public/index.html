@@ -16,47 +16,44 @@
     body {
       margin: 0;
       background: #f5f2e9;
-      color: #152f29;
-      font: 17px/1.5 system-ui;
+      color: #153e34;
+      font: 16px/1.5 system-ui;
     }
 
     main {
-      max-width: 1020px;
+      max-width: 990px;
       margin: auto;
-      padding: 6vw 5%;
+      padding: 5%;
       display: grid;
-      grid-template-columns: 1.3fr 1fr;
-      gap: 7%;
-    }
-
-    small,
-    b,
-    article {
-      font: bold 13px/1.6 monospace;
-      letter-spacing: .06em;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 6%;
     }
 
     h1 {
-      font: bold clamp(52px, 7vw, 85px)/.97 Georgia;
-      letter-spacing: -.06em;
-      margin: 25px 0;
+      font: bold clamp(50px, 7vw, 82px)/.96 Georgia;
+      letter-spacing: -.055em;
+      margin: 24px 0;
     }
 
-    em {
-      color: #bd4425;
+    em,
+    strong {
+      color: #b84220;
     }
 
     button {
       background: transparent;
       color: inherit;
       text-align: left;
-      width: 100%;
-      padding: 15px;
-      border: 1px solid #bbc2b8;
+      padding: 12px;
+      border: 1px solid #9baa9e;
       border-radius: 9px;
-      margin: 5px 0;
+      margin: 4px 0;
       font: inherit;
       cursor: pointer;
+    }
+
+    nav button {
+      width: 100%;
     }
 
     button:hover,
@@ -69,18 +66,18 @@
       cursor: wait;
     }
 
-    b {
-      margin-right: 16px;
-    }
-
     article {
       align-self: center;
-      padding: 30px;
       background: white;
+      padding: 26px;
       box-shadow: 0 12px 30px #37281215;
-      transform: rotate(1deg);
-      overflow-wrap: anywhere;
       border-bottom: 5px dotted #f5f2e9;
+      overflow-wrap: anywhere;
+    }
+
+    article,
+    small {
+      font: bold 14px/1.6 monospace;
     }
 
     header {
@@ -89,7 +86,6 @@
 
     strong {
       font: 42px Georgia;
-      color: #bd4425;
     }
 
     hr {
@@ -101,7 +97,7 @@
     output {
       display: block;
       white-space: pre-line;
-      min-height: 100px;
+      min-height: 90px;
     }
 
     footer {
@@ -115,7 +111,7 @@
       }
 
       article {
-        margin: 30px 0;
+        margin: 22px 0;
       }
     }
   </style>
@@ -124,26 +120,23 @@
 <body>
   <main>
     <section>
-      <small>LABORATORIO DE INNGEST　 /　 01–03</small>
+      <small>LABORATORIO DE INNGEST　 /　 01–06</small>
 
       <h1>El recibo <em>absurdo</em></h1>
 
       <p>
         Alquila una nube por siete soles ficticios.
-        Elige qué le pasará al recibo en la imprenta.
+        Elige qué le pasará al recibo.
       </p>
 
-      <button>
-        <b>01</b>Atascar la impresora
-      </button>
-
-      <button>
-        <b>02</b>Probar un monto negativo
-      </button>
-
-      <button>
-        <b>03</b>Delegar el dibujo a otra función
-      </button>
+      <nav>
+        <button>01　Atascar la impresora</button>
+        <button>02　Probar un monto negativo</button>
+        <button>03　Delegar el dibujo a otra función</button>
+        <button>04　Esperar el visto bueno</button>
+        <button>05　Programar una entrega</button>
+        <button>06　Comparar dos cuentas</button>
+      </nav>
     </section>
 
     <article>
@@ -165,109 +158,250 @@
 
       <output aria-live="polite">Elige una prueba para empezar.</output>
 
+      <div id="acciones"></div>
+
+      <p role="status"></p>
+
       <hr>
 
-      <footer>
-        Sin valor fiscal · Sin envíos reales
-      </footer>
+      <footer>Sin valor fiscal · Sin envíos reales</footer>
     </article>
   </main>
 
   <script>
+    const $ = s => document.querySelector(s)
+
     const botones = [
-      ...document.querySelectorAll('button')
+      ...document.querySelectorAll('nav button')
     ]
 
-    const salida = document.querySelector('output')
+    const pausa = ms =>
+      new Promise(resolve => setTimeout(resolve, ms))
 
-    const etiquetas = {
-      validar: 'Validación',
-      redactar: 'Redacción guardada',
-      entrega: 'Recibo entregado',
-      aviso: 'Rechazado · Monto inválido'
+    const local = [
+      'localhost',
+      '127.0.0.1'
+    ].includes(location.hostname)
+
+    async function enviar(
+      dia,
+      id = '',
+      accion = ''
+    ) {
+      const r = await fetch(
+        '/api/probar?' +
+        new URLSearchParams({
+          dia,
+          id,
+          accion
+        }),
+        {
+          method: 'POST',
+          headers: {
+            'x-demo': 'recibo'
+          }
+        }
+      )
+
+      if (!r.ok) throw Error()
+
+      return r.json()
     }
 
-    botones.forEach((boton, i) => {
-      boton.onclick = async () => {
-        botones.forEach(b => {
-          b.disabled = true
-          b.setAttribute('aria-pressed', b === boton)
-        })
+    function mostrar(f, dia) {
+      if (f.etapa === 'procesado') {
+        return (
+          f.cuenta +
+          ' · ' +
+          f.inicio +
+          ' → ' +
+          f.fin
+        )
+      }
 
-        document.querySelector('#total').textContent =
-          'TOTAL　 S/ ' + (i === 1 ? '-7' : '7') + '.00'
-
-        salida.textContent = 'Enviando…'
-
-        try {
-          const r = await fetch(
-            '/api/probar?dia=' + (i + 1),
-            {
-              method: 'POST',
-              headers: {
-                'x-demo': 'recibo'
-              }
-            }
+      if (f.etapa === 'render') {
+        return (
+          (dia === 3 ? 'Hija · ' : '') +
+          (
+            f.intento
+              ? 'Dibujo listo'
+              : 'Atasco · reintento'
           )
+        )
+      }
 
-          if (!r.ok) throw Error()
+      return ({
+        validar: 'Validación',
+        redactar: 'Redacción guardada',
+        aviso: 'Monto inválido',
+        entrega: 'Recibo entregado',
+        aprobado: 'Aprobado',
+        vencido: 'Plazo vencido'
+      })[f.etapa]
+    }
 
-          const { id, evento } = await r.json()
+    async function iniciar(dia) {
+      const salida = $('output')
+      const acciones = $('#acciones')
+      const aviso = $('[role=status]')
 
-          document.querySelector('footer').textContent =
-            'Evento · ' + evento
+      botones.forEach((b, i) => {
+        b.disabled = true
+        b.setAttribute(
+          'aria-pressed',
+          i + 1 === dia
+        )
+      })
 
+      $('#total').textContent =
+        'TOTAL　 S/ ' +
+        (dia === 2 ? '-7' : '7') +
+        '.00'
+
+      aviso.textContent = ''
+      $('footer').textContent = ''
+
+      salida.textContent = 'Enviando…'
+
+      $('article').scrollIntoView({
+        block: 'nearest'
+      })
+
+      try {
+        const {
+          id,
+          evento,
+          hora
+        } = await enviar(dia)
+
+        $('footer').textContent =
+          'Evento · ' + evento
+
+        salida.textContent =
+          dia === 4
+            ? 'Aprueba en 8 s o espera al vencimiento.'
+            : dia === 5
+              ? 'Entrega prevista en 8 s.'
+              : dia === 6
+                ? '4 tareas A y 1 B · inicio → fin en ms'
+                : 'En cola…'
+
+        let cancelacion = false
+
+        function control(texto, accion) {
+          const b = document.createElement('button')
+
+          b.textContent = texto
+
+          b.onclick = async () => {
+            b.disabled = true
+
+            try {
+              await enviar(dia, id, accion)
+
+              cancelacion = accion === 'cancelar'
+
+              aviso.textContent =
+                texto + ' · solicitud enviada'
+            } catch {
+              aviso.textContent = 'Error al enviar'
+              b.disabled = false
+            }
+          }
+
+          acciones.append(b)
+        }
+
+        if (dia === 4 || dia === 5) {
+          await pausa(1500)
+
+          if (dia === 4) {
+            control(
+              'Aprobar otro ID',
+              'ajena'
+            )
+
+            control(
+              'Aprobar este recibo',
+              'aprobar'
+            )
+          } else {
+            control(
+              'Cancelar',
+              'cancelar'
+            )
+          }
+        } else if (!local) {
           salida.textContent =
-            'Evento aceptado. Consulta el resultado en Inngest.'
+            'Consulta el evento en Inngest.'
+
+          return
+        }
+
+        for (let i = 0; i < 60; i++) {
+          await pausa(400)
 
           if (
-            !['localhost', '127.0.0.1'].includes(
-              location.hostname
-            )
+            !local &&
+            Date.now() > hora + 1500
+          ) {
+            break
+          }
+
+          if (!local) continue
+
+          const filas = await (
+            await fetch('/registro?id=' + id)
+          ).json()
+
+          if (filas.length) {
+            salida.textContent = filas
+              .map(f => mostrar(f, dia))
+              .join('\n')
+          }
+
+          if (
+            dia === 6
+              ? filas.length === 5
+              : filas.some(f =>
+                  [
+                    'aviso',
+                    'entrega',
+                    'aprobado',
+                    'vencido'
+                  ].includes(f.etapa)
+                )
           ) {
             return
           }
 
-          for (let n = 0; n < 60; n++) {
-            await new Promise(resolve =>
-              setTimeout(resolve, 400)
-            )
+          if (
+            cancelacion &&
+            Date.now() > hora + 1500
+          ) {
+            salida.textContent =
+              'Sin entrega al vencer el plazo. Confirma Cancelled en Inngest.'
 
-            const filas = await (
-              await fetch('/registro?id=' + id)
-            ).json()
-
-            salida.textContent = filas.map(f =>
-              f.etapa === 'render'
-                ? (i === 2 ? 'Hija · ' : '') +
-                  (
-                    f.intento
-                      ? 'Dibujo listo'
-                      : 'Atasco · reintentando'
-                  )
-                : etiquetas[f.etapa]
-            ).join('\n') || 'En cola…'
-
-            if (
-              filas.some(f =>
-                ['aviso', 'entrega'].includes(f.etapa)
-              )
-            ) {
-              return
-            }
+            return
           }
-
-          salida.textContent +=
-            '\nConsulta el estado en Inngest.'
-        } catch {
-          salida.textContent =
-            'No se pudo consultar Inngest. Revisa la conexión.'
-        } finally {
-          botones.forEach(b => {
-            b.disabled = false
-          })
         }
+
+        salida.textContent =
+          'Consulta el resultado en Inngest.'
+      } catch {
+        salida.textContent =
+          'No se pudo consultar Inngest.'
+      } finally {
+        acciones.replaceChildren()
+
+        botones.forEach(b => {
+          b.disabled = false
+        })
       }
+    }
+
+    botones.forEach((b, i) => {
+      b.onclick = () => iniciar(i + 1)
     })
   </script>
 </body>
