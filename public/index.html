@@ -185,35 +185,56 @@
       ...document.querySelectorAll('nav button')
     ]
 
+    const salida = $('output')
+    const aviso = $('[role=status]')
+    const acciones = $('#acciones')
+
     const pausa = ms =>
       new Promise(resolve => setTimeout(resolve, ms))
 
-    const local = [
-      'localhost',
-      '127.0.0.1'
-    ].includes(location.hostname)
+    $('footer').textContent =
+      'Datos ficticios · Último resultado en esta pestaña'
 
-    async function enviar(
-      dia,
-      id = '',
-      accion = ''
-    ) {
-      const ruta = dia >= 10
-        ? '/api/lanzar?'
-        : '/api/probar?'
+    function guardar() {
+      try {
+        sessionStorage.setItem(
+          'ultimo',
+          JSON.stringify([
+            $('#total').textContent,
+            salida.textContent,
+            aviso.textContent
+          ])
+        )
+      } catch {}
+    }
 
+    try {
+      const anterior = JSON.parse(
+        sessionStorage.getItem('ultimo')
+      )
+
+      if (anterior) {
+        $('#total').textContent = anterior[0]
+        salida.textContent = anterior[1]
+
+        aviso.textContent =
+          'Última captura · ' + anterior[2]
+      }
+    } catch {}
+
+    async function post(ruta, pase = '') {
       const r = await fetch(
-        ruta +
-        new URLSearchParams({
-          dia,
-          id,
-          accion
-        }),
+        '/api/' + ruta,
         {
           method: 'POST',
+          cache: 'no-store',
+
           headers: {
-            'x-demo': 'recibo'
-          }
+            'x-demo': 'recibo',
+            'x-recibo': pase
+          },
+
+          signal: AbortSignal.timeout(15000)
         }
       )
 
@@ -222,160 +243,270 @@
       return r.json()
     }
 
-    function mostrar(f, dia, t) {
+    function pintar(d, filas) {
+      const base = Math.min(
+        ...filas.map(f => f.inicio || 0)
+      )
+
       const tiempo = ms =>
-        ((ms - t) / 1000).toFixed(2) + ' s'
+        ((ms - base) / 1000).toFixed(2) + ' s'
 
-      switch (f.etapa) {
-        case 'procesado':
-          return (
-            f.cuenta +
-            ' · ' +
-            tiempo(f.inicio) +
-            ' → ' +
-            tiempo(f.fin)
+      if (d === 10) {
+        filas.sort(
+          (a, b) => a.inicio - b.inicio
+        )
+
+        salida.textContent = filas
+          .map(f =>
+            f.tipo === 'U'
+              ? '★ URGENTE'
+              : f.tipo
           )
+          .join(' → ')
 
-        case 'render':
-          return (
-            (dia === 3 ? 'Hija · ' : '') +
+        aviso.textContent =
+          filas.length +
+          ' de 19 entregas · un cupo'
+      } else if (d === 12) {
+        filas.sort(
+          (a, b) =>
+            a.recibo.localeCompare(b.recibo)
+        )
+
+        salida.textContent = filas
+          .map(f =>
+            f.variante +
+            ' · ' +
+            f.texto +
+            ' · ' +
             (
-              f.intento
-                ? 'Dibujo listo'
-                : 'Atasco · reintento'
+              f.gusta
+                ? 'Me gusta'
+                : 'Neutral'
             )
           )
+          .join('\n\n')
 
-        case 'dibujo':
-          return (
-            'Dibujo ' +
-            f.numero +
-            ' · inicio +' +
-            tiempo(f.inicio)
+        aviso.textContent = [
+          'formal',
+          'absurdo'
+        ].map(v => {
+          const g = filas.filter(
+            f => f.variante === v
           )
 
-        case 'previa':
-          return 'Vista previa · ' + f.texto
-
-        case 'fallo':
           return (
-            f.destino +
-            ' · fallo, reintentando'
+            v +
+            ' ' +
+            g.filter(f => f.gusta).length +
+            '/' +
+            g.length
           )
+        }).join(' · ') + ' · simulación'
+      } else {
+        salida.textContent = filas.map(
+          (f, i) => {
+            if (d === 11) {
+              return (
+                'Escritura ' +
+                (i + 1) +
+                ' · ' +
+                f.cantidad +
+                ' aperturas'
+              )
+            }
 
-        case 'enviado':
-          return (
-            f.destino +
-            ' · entregado en intento ' +
-            (f.intento + 1)
-          )
+            switch (f.etapa) {
+              case 'procesado':
+                return (
+                  f.cuenta +
+                  ' · ' +
+                  tiempo(f.inicio) +
+                  ' → ' +
+                  tiempo(f.fin)
+                )
+
+              case 'render':
+                return (
+                  (d === 3 ? 'Hija · ' : '') +
+                  (
+                    f.intento
+                      ? 'Dibujo listo'
+                      : 'Atasco · reintento'
+                  )
+                )
+
+              case 'dibujo':
+                return (
+                  'Dibujo ' +
+                  f.numero +
+                  ' · inicio +' +
+                  tiempo(f.inicio)
+                )
+
+              case 'previa':
+                return (
+                  'Vista previa · ' +
+                  f.texto
+                )
+
+              case 'fallo':
+                return (
+                  f.destino +
+                  ' · fallo, reintentando'
+                )
+
+              case 'enviado':
+                return (
+                  f.destino +
+                  ' · entregado en intento ' +
+                  (f.intento + 1)
+                )
+            }
+
+            return ({
+              validar: 'Validación',
+              redactar: 'Redacción guardada',
+              aviso: f.motivo,
+              entrega: 'Recibo entregado',
+              aprobado: 'Aprobado',
+              vencido: 'Plazo vencido'
+            })[f.etapa]
+          }
+        ).join('\n')
       }
 
-      return ({
-        validar: 'Validación',
-        redactar: 'Redacción guardada',
-        aviso: 'Monto inválido',
-        entrega: 'Recibo entregado',
-        aprobado: 'Aprobado',
-        vencido: 'Plazo vencido'
-      })[f.etapa]
+      guardar()
     }
 
-    function terminado(dia, filas) {
-      if (dia >= 10) {
-        return filas.length >= ({
-          10: 19,
-          11: 3,
-          12: 4
-        })[dia]
-      }
-
-      if (dia === 6) {
-        return filas.length >= 5
-      }
-
-      if (dia === 7) {
-        return filas.length >= 4
-      }
-
-      if (dia === 9) {
-        return filas.filter(
-          f => f.etapa === 'enviado'
-        ).length >= 3
-      }
-
-      return filas.some(f =>
-        [
-          'aviso',
-          'entrega',
-          'aprobado',
-          'vencido',
-          'previa'
-        ].includes(f.etapa)
-      )
-    }
-
-    async function iniciar(dia) {
-      const salida = $('output')
-      const acciones = $('#acciones')
-      const aviso = $('[role=status]')
-
+    async function iniciar(d) {
       botones.forEach((b, i) => {
         b.disabled = true
 
         b.setAttribute(
           'aria-pressed',
-          i + 1 === dia
+          i + 1 === d
         )
       })
 
       $('#total').textContent =
         'TOTAL　 S/ ' +
-        (dia === 2 ? '-7' : '7') +
+        (d === 2 ? '-7' : '7') +
         '.00'
 
       aviso.textContent = ''
-      $('footer').textContent = ''
-
-      salida.textContent = 'Enviando…'
+      salida.textContent = 'Conectando…'
 
       $('article').scrollIntoView({
         block: 'nearest'
       })
 
+      let socket
+      let fin = false
+      let listo = false
+      let cancelando = false
+
+      const filas = []
+
+      const ruta =
+        (d >= 10 ? 'lanzar' : 'probar') +
+        '?dia=' +
+        d
+
       try {
         const {
-          id,
-          evento,
-          ids
-        } = await enviar(dia)
+          ws,
+          channel,
+          pase
+        } = await post(
+          'seguir?dia=' + d
+        )
 
-        const inicio = Date.now()
+        socket = new WebSocket(ws)
 
-        $('footer').textContent =
-          'Evento inicial · ' + evento
+        socket.onmessage = e => {
+          const m = JSON.parse(e.data)
+
+          if (
+            fin ||
+            m.kind !== 'data' ||
+            m.channel !== channel ||
+            m.topic !== 'paso'
+          ) {
+            return
+          }
+
+          if (m.data.listo) {
+            listo = true
+            return
+          }
+
+          filas.push(m.data)
+
+          pintar(d, filas)
+
+          const n = ({
+            1: 5,
+            2: 2,
+            3: 5,
+            4: 1,
+            5: 1,
+            6: 5,
+            7: 4,
+            8: 1,
+            9: 4,
+            10: 19,
+            11: 3,
+            12: 4
+          })[d]
+
+          fin = filas.length >= n
+        }
+
+        for (
+          let i = 0;
+          i < 40 && !listo;
+          i++
+        ) {
+          if (socket.readyState === 1) {
+            await post(
+              'seguir?ping',
+              pase
+            )
+          }
+
+          if (socket.readyState > 1) {
+            throw Error()
+          }
+
+          await pausa(250)
+        }
+
+        if (!listo) {
+          throw Error()
+        }
 
         salida.textContent = ({
           4: 'Aprueba en 8 s o espera al vencimiento.',
-          5: 'Entrega prevista en 8 s.',
+          5: 'Entrega en 8 s.',
           6: '4 tareas A y 1 B',
           7: '4 dibujos en cola',
-          8: 'Esperando una pausa de 3 s…',
-          9: 'Preparando tres entregas…',
-          10: '18 normales y una urgente…',
+          8: '8 ediciones · una pausa de 3 s',
+          9: 'Preparando entregas…',
+          10: '18 normales y una urgente',
           11: 'Agrupando 120 aperturas…',
-          12: 'Puntuando reacciones ficticias…'
-        })[dia] || 'En cola…'
+          12: 'Evaluando reacciones ficticias…'
+        })[d] || 'En cola…'
 
-        if (dia === 8) {
-          aviso.textContent =
-            ids.length + ' ediciones enviadas'
-        }
+        const {
+          consulta
+        } = await post(ruta, pase)
 
-        let cancelacion = false
+        const inicio = Date.now()
 
         function control(texto, accion) {
-          const b = document.createElement('button')
+          const b =
+            document.createElement('button')
 
           b.textContent = texto
 
@@ -383,28 +514,37 @@
             b.disabled = true
 
             try {
-              await enviar(dia, id, accion)
+              await post(
+                ruta + '&accion=' + accion,
+                pase
+              )
 
-              cancelacion =
+              if (!b.isConnected || fin) {
+                return
+              }
+
+              cancelando =
                 accion === 'cancelar'
 
               aviso.textContent =
                 texto + ' · solicitud enviada'
             } catch {
-              aviso.textContent =
-                'Error al enviar'
+              if (b.isConnected) {
+                aviso.textContent =
+                  'Error al enviar'
 
-              b.disabled = false
+                b.disabled = false
+              }
             }
           }
 
           acciones.append(b)
         }
 
-        if (dia === 4 || dia === 5) {
+        if (d === 4 || d === 5) {
           await pausa(1500)
 
-          if (dia === 4) {
+          if (d === 4) {
             control(
               'Aprobar otro ID',
               'ajena'
@@ -422,120 +562,63 @@
           }
         }
 
-        if (!local) {
-          if (dia === 4 || dia === 5) {
-            await pausa(8000)
-          }
+        let revisar = 9500
 
-          salida.textContent =
-            'Consulta el resultado en Inngest.'
-
-          return
-        }
-
-        for (let i = 0; i < 90; i++) {
-          await pausa(400)
-
-          const filas = await (
-            await fetch('/registro?id=' + id)
-          ).json()
-
-          if (filas.length) {
-            const t = Math.min(
-              ...filas.map(f => f.inicio ?? 0)
-            )
-
-            if (dia === 10) {
-              salida.textContent = filas
-                .map(f =>
-                  f.tipo === 'U'
-                    ? '★ URGENTE'
-                    : f.tipo
-                )
-                .join(' → ')
-
-              aviso.textContent =
-                filas.length +
-                ' de 19 entregas · un cupo'
-            } else if (dia === 11) {
-              salida.textContent = filas
-                .map((f, i) =>
-                  'Escritura ' +
-                  (i + 1) +
-                  ' · ' +
-                  f.numeros.length +
-                  ' aperturas'
-                )
-                .join('\n')
-            } else if (dia === 12) {
-              filas.sort(
-                (a, b) =>
-                  a.recibo.localeCompare(b.recibo)
-              )
-
-              salida.textContent = filas
-                .map(f =>
-                  f.variante +
-                  ' · ' +
-                  f.texto +
-                  ' · ' +
-                  (
-                    f.gusta
-                      ? 'Me gusta'
-                      : 'Neutral'
-                  )
-                )
-                .join('\n\n')
-
-              aviso.textContent = [
-                'formal',
-                'absurdo'
-              ].map(v => {
-                const grupo = filas.filter(
-                  f => f.variante === v
-                )
-
-                return (
-                  v +
-                  ' ' +
-                  grupo.filter(f => f.gusta).length +
-                  '/' +
-                  grupo.length
-                )
-              }).join(' · ') + ' · simulación'
-            } else {
-              salida.textContent = filas
-                .map(f => mostrar(f, dia, t))
-                .join('\n')
-            }
-          }
-
-          if (terminado(dia, filas)) {
-            return
+        while (
+          !fin &&
+          Date.now() - inicio < 60000
+        ) {
+          if (socket.readyState !== 1) {
+            throw Error()
           }
 
           if (
-            cancelacion &&
-            Date.now() > inicio + 9500
+            cancelando &&
+            Date.now() - inicio > revisar
           ) {
-            salida.textContent =
-              'Sin entrega al vencer el plazo. Confirma Cancelled en Inngest.'
+            revisar += 15000
 
-            return
+            const estado = await post(
+              'seguir?estado',
+              consulta
+            )
+
+            if (estado.cancelado && !fin) {
+              salida.textContent =
+                'Cancelación confirmada por Inngest'
+
+              aviso.textContent =
+                'Sin entrega'
+
+              fin = true
+            }
           }
+
+          await pausa(200)
+        }
+
+        if (!fin) {
+          aviso.textContent =
+            'Sin confirmación final. La ejecución podría continuar.'
+        }
+      } catch {
+        if (!filas.length) {
+          salida.textContent =
+            'Sin resultado confirmado'
         }
 
         aviso.textContent =
-          'Consulta el resultado en Inngest.'
-      } catch {
-        salida.textContent =
-          'No se pudo consultar Inngest.'
+          'Conexión interrumpida. Comprueba la configuración antes de repetir.'
       } finally {
+        socket?.close()
+
         acciones.replaceChildren()
 
         botones.forEach(b => {
           b.disabled = false
         })
+
+        guardar()
       }
     }
 
