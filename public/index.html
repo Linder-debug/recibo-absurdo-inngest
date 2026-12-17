@@ -23,16 +23,16 @@
     main {
       max-width: 990px;
       margin: auto;
-      padding: 5%;
+      padding: 4%;
       display: grid;
       grid-template-columns: 1.2fr 1fr;
       gap: 6%;
     }
 
     h1 {
-      font: bold clamp(50px, 7vw, 82px)/.96 Georgia;
+      font: bold clamp(48px, 7vw, 80px)/.96 Georgia;
       letter-spacing: -.055em;
-      margin: 24px 0;
+      margin: 20px 0;
     }
 
     em,
@@ -44,10 +44,10 @@
       background: transparent;
       color: inherit;
       text-align: left;
-      padding: 12px;
+      padding: 10px;
       border: 1px solid #9baa9e;
       border-radius: 9px;
-      margin: 4px 0;
+      margin: 3px 0;
       font: inherit;
       cursor: pointer;
     }
@@ -120,7 +120,7 @@
 <body>
   <main>
     <section>
-      <small>LABORATORIO DE INNGEST　 /　 01–06</small>
+      <small>LABORATORIO DE INNGEST　 /　 01–09</small>
 
       <h1>El recibo <em>absurdo</em></h1>
 
@@ -136,6 +136,9 @@
         <button>04　Esperar el visto bueno</button>
         <button>05　Programar una entrega</button>
         <button>06　Comparar dos cuentas</button>
+        <button>07　Espaciar cuatro dibujos</button>
+        <button>08　Editar ocho veces</button>
+        <button>09　Enviar a Luna, Sol y Mar</button>
       </nav>
     </section>
 
@@ -164,7 +167,9 @@
 
       <hr>
 
-      <footer>Sin valor fiscal · Sin envíos reales</footer>
+      <footer>
+        Sin valor fiscal · Sin envíos reales
+      </footer>
     </article>
   </main>
 
@@ -208,26 +213,53 @@
       return r.json()
     }
 
-    function mostrar(f, dia) {
-      if (f.etapa === 'procesado') {
-        return (
-          f.cuenta +
-          ' · ' +
-          f.inicio +
-          ' → ' +
-          f.fin
-        )
-      }
+    function mostrar(f, dia, t) {
+      const tiempo = ms =>
+        ((ms - t) / 1000).toFixed(2) + ' s'
 
-      if (f.etapa === 'render') {
-        return (
-          (dia === 3 ? 'Hija · ' : '') +
-          (
-            f.intento
-              ? 'Dibujo listo'
-              : 'Atasco · reintento'
+      switch (f.etapa) {
+        case 'procesado':
+          return (
+            f.cuenta +
+            ' · ' +
+            tiempo(f.inicio) +
+            ' → ' +
+            tiempo(f.fin)
           )
-        )
+
+        case 'render':
+          return (
+            (dia === 3 ? 'Hija · ' : '') +
+            (
+              f.intento
+                ? 'Dibujo listo'
+                : 'Atasco · reintento'
+            )
+          )
+
+        case 'dibujo':
+          return (
+            'Dibujo ' +
+            f.numero +
+            ' · inicio +' +
+            tiempo(f.inicio)
+          )
+
+        case 'previa':
+          return 'Vista previa · ' + f.texto
+
+        case 'fallo':
+          return (
+            f.destino +
+            ' · fallo, reintentando'
+          )
+
+        case 'enviado':
+          return (
+            f.destino +
+            ' · entregado en intento ' +
+            (f.intento + 1)
+          )
       }
 
       return ({
@@ -240,6 +272,32 @@
       })[f.etapa]
     }
 
+    function terminado(dia, filas) {
+      if (dia === 6) {
+        return filas.length >= 5
+      }
+
+      if (dia === 7) {
+        return filas.length >= 4
+      }
+
+      if (dia === 9) {
+        return filas.filter(
+          f => f.etapa === 'enviado'
+        ).length >= 3
+      }
+
+      return filas.some(f =>
+        [
+          'aviso',
+          'entrega',
+          'aprobado',
+          'vencido',
+          'previa'
+        ].includes(f.etapa)
+      )
+    }
+
     async function iniciar(dia) {
       const salida = $('output')
       const acciones = $('#acciones')
@@ -247,6 +305,7 @@
 
       botones.forEach((b, i) => {
         b.disabled = true
+
         b.setAttribute(
           'aria-pressed',
           i + 1 === dia
@@ -271,20 +330,27 @@
         const {
           id,
           evento,
-          hora
+          ids
         } = await enviar(dia)
 
-        $('footer').textContent =
-          'Evento · ' + evento
+        const inicio = Date.now()
 
-        salida.textContent =
-          dia === 4
-            ? 'Aprueba en 8 s o espera al vencimiento.'
-            : dia === 5
-              ? 'Entrega prevista en 8 s.'
-              : dia === 6
-                ? '4 tareas A y 1 B · inicio → fin en ms'
-                : 'En cola…'
+        $('footer').textContent =
+          'Evento inicial · ' + evento
+
+        salida.textContent = ({
+          4: 'Aprueba en 8 s o espera al vencimiento.',
+          5: 'Entrega prevista en 8 s.',
+          6: '4 tareas A y 1 B',
+          7: '4 dibujos en cola',
+          8: 'Esperando una pausa de 3 s…',
+          9: 'Preparando tres entregas…'
+        })[dia] || 'En cola…'
+
+        if (dia === 8) {
+          aviso.textContent =
+            ids.length + ' ediciones enviadas'
+        }
 
         let cancelacion = false
 
@@ -299,12 +365,15 @@
             try {
               await enviar(dia, id, accion)
 
-              cancelacion = accion === 'cancelar'
+              cancelacion =
+                accion === 'cancelar'
 
               aviso.textContent =
                 texto + ' · solicitud enviada'
             } catch {
-              aviso.textContent = 'Error al enviar'
+              aviso.textContent =
+                'Error al enviar'
+
               b.disabled = false
             }
           }
@@ -331,53 +400,43 @@
               'cancelar'
             )
           }
-        } else if (!local) {
+        }
+
+        if (!local) {
+          if (dia === 4 || dia === 5) {
+            await pausa(8000)
+          }
+
           salida.textContent =
-            'Consulta el evento en Inngest.'
+            'Consulta el resultado en Inngest.'
 
           return
         }
 
-        for (let i = 0; i < 60; i++) {
+        for (let i = 0; i < 90; i++) {
           await pausa(400)
-
-          if (
-            !local &&
-            Date.now() > hora + 1500
-          ) {
-            break
-          }
-
-          if (!local) continue
 
           const filas = await (
             await fetch('/registro?id=' + id)
           ).json()
 
           if (filas.length) {
+            const t = Math.min(
+              ...filas.map(f => f.inicio ?? 0)
+            )
+
             salida.textContent = filas
-              .map(f => mostrar(f, dia))
+              .map(f => mostrar(f, dia, t))
               .join('\n')
           }
 
-          if (
-            dia === 6
-              ? filas.length === 5
-              : filas.some(f =>
-                  [
-                    'aviso',
-                    'entrega',
-                    'aprobado',
-                    'vencido'
-                  ].includes(f.etapa)
-                )
-          ) {
+          if (terminado(dia, filas)) {
             return
           }
 
           if (
             cancelacion &&
-            Date.now() > hora + 1500
+            Date.now() > inicio + 9500
           ) {
             salida.textContent =
               'Sin entrega al vencer el plazo. Confirma Cancelled en Inngest.'
@@ -386,7 +445,7 @@
           }
         }
 
-        salida.textContent =
+        aviso.textContent =
           'Consulta el resultado en Inngest.'
       } catch {
         salida.textContent =
