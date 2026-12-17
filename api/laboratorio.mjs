@@ -5,7 +5,14 @@ import {
   funciones
 } from '../laboratorio.mjs'
 
-export default serve({
-  client: lab,
-  functions: funciones
-})
+import { observar } from '../publicar.mjs'
+
+export default observar(
+  serve({
+    client: lab,
+    functions: funciones
+  }),
+
+  (ref, data) =>
+    lab.realtime.publish(ref, data)
+)
