@@ -32,7 +32,8 @@ if (!isMainThread) {
   for (const nombre of [
     'inngest',
     'probar',
-    'lanzar'
+    'lanzar',
+    'seguir'
   ]) {
     rutas.set(
       '/api/' + nombre,
