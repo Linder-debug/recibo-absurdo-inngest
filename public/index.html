@@ -120,7 +120,9 @@
 <body>
   <main>
     <section>
-      <small>LABORATORIO DE INNGEST　 /　 01–09</small>
+      <small>
+        LABORATORIO DE INNGEST　 /　 01–12
+      </small>
 
       <h1>El recibo <em>absurdo</em></h1>
 
@@ -139,6 +141,9 @@
         <button>07　Espaciar cuatro dibujos</button>
         <button>08　Editar ocho veces</button>
         <button>09　Enviar a Luna, Sol y Mar</button>
+        <button>10　Colar una entrega urgente</button>
+        <button>11　Agrupar 120 aperturas</button>
+        <button>12　Comparar dos tonos</button>
       </nav>
     </section>
 
@@ -193,8 +198,12 @@
       id = '',
       accion = ''
     ) {
+      const ruta = dia >= 10
+        ? '/api/lanzar?'
+        : '/api/probar?'
+
       const r = await fetch(
-        '/api/probar?' +
+        ruta +
         new URLSearchParams({
           dia,
           id,
@@ -273,6 +282,14 @@
     }
 
     function terminado(dia, filas) {
+      if (dia >= 10) {
+        return filas.length >= ({
+          10: 19,
+          11: 3,
+          12: 4
+        })[dia]
+      }
+
       if (dia === 6) {
         return filas.length >= 5
       }
@@ -344,7 +361,10 @@
           6: '4 tareas A y 1 B',
           7: '4 dibujos en cola',
           8: 'Esperando una pausa de 3 s…',
-          9: 'Preparando tres entregas…'
+          9: 'Preparando tres entregas…',
+          10: '18 normales y una urgente…',
+          11: 'Agrupando 120 aperturas…',
+          12: 'Puntuando reacciones ficticias…'
         })[dia] || 'En cola…'
 
         if (dia === 8) {
@@ -425,9 +445,69 @@
               ...filas.map(f => f.inicio ?? 0)
             )
 
-            salida.textContent = filas
-              .map(f => mostrar(f, dia, t))
-              .join('\n')
+            if (dia === 10) {
+              salida.textContent = filas
+                .map(f =>
+                  f.tipo === 'U'
+                    ? '★ URGENTE'
+                    : f.tipo
+                )
+                .join(' → ')
+
+              aviso.textContent =
+                filas.length +
+                ' de 19 entregas · un cupo'
+            } else if (dia === 11) {
+              salida.textContent = filas
+                .map((f, i) =>
+                  'Escritura ' +
+                  (i + 1) +
+                  ' · ' +
+                  f.numeros.length +
+                  ' aperturas'
+                )
+                .join('\n')
+            } else if (dia === 12) {
+              filas.sort(
+                (a, b) =>
+                  a.recibo.localeCompare(b.recibo)
+              )
+
+              salida.textContent = filas
+                .map(f =>
+                  f.variante +
+                  ' · ' +
+                  f.texto +
+                  ' · ' +
+                  (
+                    f.gusta
+                      ? 'Me gusta'
+                      : 'Neutral'
+                  )
+                )
+                .join('\n\n')
+
+              aviso.textContent = [
+                'formal',
+                'absurdo'
+              ].map(v => {
+                const grupo = filas.filter(
+                  f => f.variante === v
+                )
+
+                return (
+                  v +
+                  ' ' +
+                  grupo.filter(f => f.gusta).length +
+                  '/' +
+                  grupo.length
+                )
+              }).join(' · ') + ' · simulación'
+            } else {
+              salida.textContent = filas
+                .map(f => mostrar(f, dia, t))
+                .join('\n')
+            }
           }
 
           if (terminado(dia, filas)) {
