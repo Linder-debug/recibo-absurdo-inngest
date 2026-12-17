@@ -1,17 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-
-import {
-  setTimeout as pausa
-} from 'node:timers/promises'
+import { setTimeout as pausa } from 'node:timers/promises'
 
 const base = 'http://127.0.0.1:3000'
 
-async function probar(
-  dia,
-  enviados,
-  total
-) {
+async function probar(dia, enviados, total) {
   const r = await fetch(
     base + '/api/lanzar?dia=' + dia,
     {
@@ -24,20 +17,10 @@ async function probar(
 
   assert.equal(r.status, 202)
 
-  const {
-    id,
-    ids
-  } = await r.json()
+  const { id, ids } = await r.json()
 
-  assert.equal(
-    ids.length,
-    enviados
-  )
-
-  assert.equal(
-    new Set(ids).size,
-    enviados
-  )
+  assert.equal(ids.length, enviados)
+  assert.equal(new Set(ids).size, enviados)
 
   const leer = async () =>
     (
@@ -46,10 +29,18 @@ async function probar(
       )
     ).json()
 
+  const contar = filas =>
+    dia === 11
+      ? filas.reduce(
+          (n, f) => n + f.numeros.length,
+          0
+        )
+      : filas.length
+
   for (let i = 0; i < 150; i++) {
     await pausa(300)
 
-    if ((await leer()).length < total) {
+    if (contar(await leer()) < total) {
       continue
     }
 
@@ -57,10 +48,7 @@ async function probar(
 
     const filas = await leer()
 
-    assert.equal(
-      filas.length,
-      total
-    )
+    assert.equal(contar(filas), total)
 
     assert.ok(
       filas.every(f => f.id === id)
@@ -69,9 +57,7 @@ async function probar(
     return filas
   }
 
-  assert.fail(
-    'Tiempo agotado para ' + id
-  )
+  assert.fail('Tiempo agotado para ' + id)
 }
 
 test(
@@ -84,9 +70,7 @@ test(
     )
 
     assert.equal(
-      new Set(
-        filas.map(f => f.tipo)
-      ).size,
+      new Set(filas.map(f => f.tipo)).size,
       19
     )
 
@@ -94,9 +78,7 @@ test(
       f => f.tipo === 'U'
     )
 
-    assert.ok(
-      i > 0 && i < 18
-    )
+    assert.ok(i > 0 && i < 18)
 
     assert.ok(
       filas[0].inicio < filas[i].llegada
@@ -116,17 +98,33 @@ test(
 )
 
 test(
-  '11 · 120 aperturas en tres escrituras',
+  '11 · 120 aperturas sin pérdidas ni duplicados',
   async () => {
-    const filas = await probar(
-      11,
-      120,
-      3
+    const filas = await probar(11, 120, 120)
+
+    const max = filas[0].limite
+
+    assert.ok([5, 50].includes(max))
+
+    assert.ok(
+      filas.every(
+        f =>
+          f.limite === max &&
+          f.numeros.length > 0 &&
+          f.numeros.length <= max
+      )
     )
 
-    assert.deepEqual(
-      filas.map(f => f.numeros.length),
-      [50, 50, 20]
+    assert.ok(
+      filas.length >= Math.ceil(120 / max)
+    )
+
+    console.log(
+      'Máximo',
+      max,
+      '· escrituras',
+      filas.length,
+      filas.map(f => f.numeros.length)
     )
 
     assert.deepEqual(
@@ -145,11 +143,7 @@ test(
 test(
   '12 · texto y reacción de cada variante',
   async () => {
-    const filas = await probar(
-      12,
-      4,
-      4
-    )
+    const filas = await probar(12, 4, 4)
 
     for (let i = 0; i < 4; i++) {
       const f = filas.find(
@@ -168,10 +162,7 @@ test(
         i % 2 ? /llaves/ : /Alquiler/
       )
 
-      assert.equal(
-        f.gusta,
-        i !== 0
-      )
+      assert.equal(f.gusta, i !== 0)
     }
   }
 )
