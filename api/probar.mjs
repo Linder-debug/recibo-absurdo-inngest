@@ -30,7 +30,9 @@ export default async function probar(req, res) {
   if (
     req.method !== 'POST' ||
     req.headers['x-demo'] !== 'recibo' ||
-    ![1, 2, 3, 4, 5, 6].includes(dia) ||
+    !Number.isInteger(dia) ||
+    dia < 1 ||
+    dia > 9 ||
     (accion && !valido) ||
     !/^[a-f0-9-]{36}$/.test(id)
   ) {
@@ -38,40 +40,35 @@ export default async function probar(req, res) {
   }
 
   const monto = dia === 2 ? -7 : 7
-
   const hora = Date.now() + 8000
 
-  const crear = (nombre, datos = {}) => ({
-    name: 'demo2/' + nombre,
+  const crear = (name, datos = {}) => ({
+    name,
     data: {
       id,
       ...datos
     }
   })
 
-  let envio = {
-    name: evento,
-    data: {
-      id,
-      dia,
-      monto
-    }
-  }
+  let envio = crear(evento, {
+    dia,
+    monto
+  })
 
   if (dia === 4) {
     envio = accion
-      ? crear('aprobado', {
+      ? crear('demo2/aprobado', {
           id: accion === 'ajena'
             ? randomUUID()
             : id
         })
-      : crear('revision')
+      : crear('demo2/revision')
   }
 
   if (dia === 5) {
     envio = accion
-      ? crear('cancelado')
-      : crear('programado', { hora })
+      ? crear('demo2/cancelado')
+      : crear('demo2/programado', { hora })
   }
 
   if (dia === 6) {
@@ -82,15 +79,44 @@ export default async function probar(req, res) {
       'A',
       'B'
     ].map((cuenta, numero) =>
-      crear('cuenta', {
+      crear('demo2/cuenta', {
         cuenta,
         numero
       })
     )
   }
 
+  if (dia === 7) {
+    envio = [1, 2, 3, 4].map(numero =>
+      crear('demo3/render', {
+        numero
+      })
+    )
+  }
+
+  if (dia === 9) {
+    envio = crear('demo3/repartir')
+  }
+
   try {
-    const { ids } = await motor.send(envio)
+    const ids = []
+
+    if (dia === 8) {
+      for (let i = 1; i <= 8; i++) {
+        const texto =
+          'Alquiler de una nube · versión ' + i
+
+        const r = await motor.send(
+          crear('demo3/editar', { texto })
+        )
+
+        ids.push(...r.ids)
+      }
+    } else {
+      ids.push(
+        ...(await motor.send(envio)).ids
+      )
+    }
 
     res.writeHead(202).end(
       JSON.stringify({
