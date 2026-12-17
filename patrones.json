@@ -5,9 +5,9 @@
   {"dia":4,"clave":"espera-de-evento","escenario":"ignorar-aprobacion-ajena","estado":"implementado"},
   {"dia":5,"clave":"espera-y-cancelacion","escenario":"cancelar-sin-entregar","estado":"implementado"},
   {"dia":6,"clave":"concurrencia-por-clave","escenario":"mantener-cupos-por-cuenta","estado":"implementado"},
-  {"dia":7,"clave":"limite-de-inicio","escenario":"encolar-rafaga","estado":"pendiente"},
-  {"dia":8,"clave":"debounce","escenario":"regenerar-solo-ultima-edicion","estado":"pendiente"},
-  {"dia":9,"clave":"fan-out","escenario":"reintentar-un-destino","estado":"pendiente"},
+  {"dia":7,"clave":"limite-de-inicio","escenario":"encolar-rafaga","estado":"implementado"},
+  {"dia":8,"clave":"debounce","escenario":"regenerar-solo-ultima-edicion","estado":"implementado"},
+  {"dia":9,"clave":"fan-out","escenario":"reintentar-un-destino","estado":"implementado"},
   {"dia":10,"clave":"prioridad","escenario":"adelantar-entrega-urgente-encolada","estado":"pendiente"},
   {"dia":11,"clave":"lotes","escenario":"reducir-120-escrituras-a-3","estado":"pendiente"},
   {"dia":12,"clave":"evaluacion","escenario":"atribuir-reaccion-a-la-variante","estado":"pendiente"}
